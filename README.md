@@ -1,5 +1,4 @@
-[leeme_txt_resonancia_audio.txt](https://github.com/user-attachments/files/35779935/leeme_txt_resonancia_audio.txt)
-RESONANCIA AUDIO - PROYECTO 
+RESONANCIA AUDIO - PROYECTO
 ===============================
 
 Ejecución: clase proyecto.resonanciaaudio.Launcher (o mvn javafx:run).
