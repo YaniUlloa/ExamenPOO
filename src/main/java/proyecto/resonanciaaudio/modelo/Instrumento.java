@@ -1,51 +1,30 @@
 package proyecto.resonanciaaudio.modelo;
 
+public class Instrumento extends Articulo implements Garantizable {
 
-public class Instrumento extends Articulo {
-    private int cantidadCuerdasOTeclas;
+    public static final String TIPO = "Instrumento";
+    private static final double CARGO_AJUSTE = 15000;
+    private static final double CARGO_ESTUCHE = 10000;
+
+    private int cuerdasOTeclas;
     private boolean incluyeEstuche;
 
-    public Instrumento(String codigo, String marca, String modelo, int precioBase,
-                       EstadoArticulo estado, Cliente cliente,
-                       int cantidadCuerdasOTeclas, boolean incluyeEstuche) {
-        super(codigo, marca, modelo, precioBase, estado, cliente);
-        this.cantidadCuerdasOTeclas = cantidadCuerdasOTeclas;
+    public Instrumento(String codigo, String marca, int precioBase, String estado,
+                       int cuerdasOTeclas, boolean incluyeEstuche) {
+        super(codigo, marca, precioBase, estado);
+        setCuerdasOTeclas(cuerdasOTeclas);
         this.incluyeEstuche = incluyeEstuche;
     }
 
-    public Instrumento(String codigo, String marca, String modelo, int precioBase,
-                       Cliente cliente, int cantidadCuerdasOTeclas, boolean incluyeEstuche) {
-        this(codigo, marca, modelo, precioBase, EstadoArticulo.COTIZADO, cliente, cantidadCuerdasOTeclas, incluyeEstuche);
+    public int getCuerdasOTeclas() {
+        return cuerdasOTeclas;
     }
 
-    @Override
-    public int calcularPrecioFinal() {
-        int costoPuestaAPunto = 15000;
-        int costoEstuche = incluyeEstuche ? 10000 : 0;
-        return getPrecioBase() + costoPuestaAPunto + costoEstuche;
-    }
-
-    @Override
-    public int mesesDeGarantia() {
-        return 6;
-    }
-
-    @Override
-    public String getTipoDescripcion() {
-        return "Instrumento";
-    }
-
-    @Override
-    public String getDetalleEspecifico() {
-        return cantidadCuerdasOTeclas + " cuerdas/teclas | Estuche: " + (incluyeEstuche ? "Sí" : "No");
-    }
-
-    public int getCantidadCuerdasOTeclas() {
-        return cantidadCuerdasOTeclas;
-    }
-
-    public void setCantidadCuerdasOTeclas(int cantidadCuerdasOTeclas) {
-        this.cantidadCuerdasOTeclas = cantidadCuerdasOTeclas;
+    public void setCuerdasOTeclas(int cuerdasOTeclas) {
+        if (cuerdasOTeclas < 4 || cuerdasOTeclas > 88) {
+            throw new IllegalArgumentException("La cantidad de cuerdas o teclas debe estar entre 4 y 88.");
+        }
+        this.cuerdasOTeclas = cuerdasOTeclas;
     }
 
     public boolean isIncluyeEstuche() {
@@ -54,5 +33,24 @@ public class Instrumento extends Articulo {
 
     public void setIncluyeEstuche(boolean incluyeEstuche) {
         this.incluyeEstuche = incluyeEstuche;
+    }
+
+    @Override
+    public int getMesesGarantia() {
+        return 6;
+    }
+
+    @Override
+    public String getTipo() {
+        return TIPO;
+    }
+
+    @Override
+    public double calcularPrecioFinal() {
+        double total = getPrecioBase() + CARGO_AJUSTE;
+        if (incluyeEstuche) {
+            total = total + CARGO_ESTUCHE;
+        }
+        return total;
     }
 }

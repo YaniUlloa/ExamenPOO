@@ -1,43 +1,19 @@
 package proyecto.resonanciaaudio.modelo;
 
+public class EquipoSonido extends Articulo implements Garantizable {
 
-public class EquipoSonido extends Articulo {
+    public static final String TIPO = "Equipo de sonido";
+    private static final double CARGO_REVISION = 20000;
+    private static final double CARGO_POR_CANAL = 5000;
+
     private int potenciaWatts;
     private int cantidadCanales;
 
-    public EquipoSonido(String codigo, String marca, String modelo, int precioBase,
-                        EstadoArticulo estado, Cliente cliente,
+    public EquipoSonido(String codigo, String marca, int precioBase, String estado,
                         int potenciaWatts, int cantidadCanales) {
-        super(codigo, marca, modelo, precioBase, estado, cliente);
-        this.potenciaWatts = potenciaWatts;
-        this.cantidadCanales = cantidadCanales;
-    }
-
-    public EquipoSonido(String codigo, String marca, String modelo, int precioBase,
-                        Cliente cliente, int potenciaWatts, int cantidadCanales) {
-        this(codigo, marca, modelo, precioBase, EstadoArticulo.COTIZADO, cliente, potenciaWatts, cantidadCanales);
-    }
-
-    @Override
-    public int calcularPrecioFinal() {
-        int costoInstalacion = 20000;
-        int costoCanales = cantidadCanales * 5000;
-        return getPrecioBase() + costoInstalacion + costoCanales;
-    }
-
-    @Override
-    public int mesesDeGarantia() {
-        return 12;
-    }
-
-    @Override
-    public String getTipoDescripcion() {
-        return "Equipo de sonido";
-    }
-
-    @Override
-    public String getDetalleEspecifico() {
-        return potenciaWatts + " W | " + cantidadCanales + " canales";
+        super(codigo, marca, precioBase, estado);
+        setPotenciaWatts(potenciaWatts);
+        setCantidadCanales(cantidadCanales);
     }
 
     public int getPotenciaWatts() {
@@ -45,6 +21,9 @@ public class EquipoSonido extends Articulo {
     }
 
     public void setPotenciaWatts(int potenciaWatts) {
+        if (potenciaWatts < 10 || potenciaWatts > 5000) {
+            throw new IllegalArgumentException("La potencia debe estar entre 10 y 5000 watts.");
+        }
         this.potenciaWatts = potenciaWatts;
     }
 
@@ -53,6 +32,24 @@ public class EquipoSonido extends Articulo {
     }
 
     public void setCantidadCanales(int cantidadCanales) {
+        if (cantidadCanales < 1 || cantidadCanales > 16) {
+            throw new IllegalArgumentException("La cantidad de canales debe estar entre 1 y 16.");
+        }
         this.cantidadCanales = cantidadCanales;
+    }
+
+    @Override
+    public int getMesesGarantia() {
+        return 12;
+    }
+
+    @Override
+    public String getTipo() {
+        return TIPO;
+    }
+
+    @Override
+    public double calcularPrecioFinal() {
+        return getPrecioBase() + CARGO_REVISION + (cantidadCanales * CARGO_POR_CANAL);
     }
 }

@@ -1,50 +1,40 @@
 package proyecto.resonanciaaudio.modelo;
 
+public abstract class Articulo {
 
-public abstract class Articulo implements Garantizable {
-    private final String codigo;
+    private int id;
+    private String codigo;
     private String marca;
-    private String modelo;
     private int precioBase;
-    private EstadoArticulo estado;
-    private Cliente cliente;
+    private String estado;
 
-    protected Articulo(String codigo, String marca, String modelo, int precioBase, EstadoArticulo estado, Cliente cliente) {
-        this.codigo = codigo;
-        this.marca = marca;
-        this.modelo = modelo;
-        this.precioBase = precioBase;
-        this.estado = (estado != null) ? estado : EstadoArticulo.COTIZADO;
-        this.cliente = cliente;
+    protected Articulo(String codigo, String marca, int precioBase, String estado) {
+        setCodigo(codigo);
+        setMarca(marca);
+        setPrecioBase(precioBase);
+        setEstado(estado);
     }
 
-    protected Articulo(String codigo, String marca, String modelo, int precioBase, Cliente cliente) {
-        this(codigo, marca, modelo, precioBase, EstadoArticulo.COTIZADO, cliente);
+    public int getId() {
+        return id;
     }
 
-    public abstract int calcularPrecioFinal();
-
-    public abstract String getTipoDescripcion();
-
-    public abstract String getDetalleEspecifico();
-
-    // Sobrecarga de métodos para gestión del flujo de estado
-    public void avanzarEstado() {
-        this.estado = this.estado.siguienteEstado();
-    }
-
-    public void avanzarEstado(EstadoArticulo nuevoEstado) {
-        if (nuevoEstado == null) {
-            throw new IllegalArgumentException("El nuevo estado no puede ser nulo.");
+    public void setId(int id) {
+        if (id < 0) {
+            throw new IllegalArgumentException("El identificador no puede ser negativo.");
         }
-        if (nuevoEstado.ordinal() < this.estado.ordinal()) {
-            throw new IllegalArgumentException("No se puede retroceder el estado del artículo.");
-        }
-        this.estado = nuevoEstado;
+        this.id = id;
     }
 
     public String getCodigo() {
         return codigo;
+    }
+
+    public void setCodigo(String codigo) {
+        if (codigo == null || codigo.trim().isEmpty()) {
+            throw new IllegalArgumentException("El código no puede estar vacío.");
+        }
+        this.codigo = codigo.trim();
     }
 
     public String getMarca() {
@@ -52,15 +42,10 @@ public abstract class Articulo implements Garantizable {
     }
 
     public void setMarca(String marca) {
-        this.marca = marca;
-    }
-
-    public String getModelo() {
-        return modelo;
-    }
-
-    public void setModelo(String modelo) {
-        this.modelo = modelo;
+        if (marca == null || marca.trim().isEmpty()) {
+            throw new IllegalArgumentException("La marca no puede estar vacía.");
+        }
+        this.marca = marca.trim();
     }
 
     public int getPrecioBase() {
@@ -68,22 +53,24 @@ public abstract class Articulo implements Garantizable {
     }
 
     public void setPrecioBase(int precioBase) {
+        if (precioBase < 1000 || precioBase > 2000000) {
+            throw new IllegalArgumentException("El precio base debe estar entre $1.000 y $2.000.000.");
+        }
         this.precioBase = precioBase;
     }
 
-    public EstadoArticulo getEstado() {
+    public String getEstado() {
         return estado;
     }
 
-    public void setEstado(EstadoArticulo estado) {
-        this.estado = estado;
+    public void setEstado(String estado) {
+        if (estado == null || estado.trim().isEmpty()) {
+            throw new IllegalArgumentException("El estado no puede estar vacío.");
+        }
+        this.estado = estado.trim();
     }
 
-    public Cliente getCliente() {
-        return cliente;
-    }
+    public abstract String getTipo();
 
-    public void setCliente(Cliente cliente) {
-        this.cliente = cliente;
-    }
+    public abstract double calcularPrecioFinal();
 }
