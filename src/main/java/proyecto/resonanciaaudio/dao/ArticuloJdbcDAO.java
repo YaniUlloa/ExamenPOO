@@ -4,6 +4,7 @@ import proyecto.resonanciaaudio.conexion.ConexionBD;
 import proyecto.resonanciaaudio.modelo.Articulo;
 import proyecto.resonanciaaudio.modelo.EquipoSonido;
 import proyecto.resonanciaaudio.modelo.Instrumento;
+import proyecto.resonanciaaudio.modelo.TipoArticulo;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -12,16 +13,16 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 public class ArticuloJdbcDAO implements ArticuloDAO {
 
-    private static final int TIPO_INSTRUMENTO = 1;
-    private static final int TIPO_EQUIPO_SONIDO = 2;
+    private static final String COLUMNAS =
+            "id, id_tipo, codigo, marca, precio_base, estado, " +
+                    "cuerdas_o_teclas, incluye_estuche, potencia_watts, cantidad_canales";
 
     @Override
     public List<Articulo> obtenerTodos() throws PersistenciaException {
-        String sql = "SELECT * FROM articulo ORDER BY id";
+        String sql = "SELECT " + COLUMNAS + " FROM articulo ORDER BY id";
         List<Articulo> articulos = new ArrayList<>();
 
         try (Connection conexion = ConexionBD.getConnection();
@@ -38,27 +39,10 @@ public class ArticuloJdbcDAO implements ArticuloDAO {
         return articulos;
     }
 
-    public Optional<Articulo> buscarPorCodigo(String codigo) throws PersistenciaException {
-        String sql = "SELECT * FROM articulo WHERE UPPER(codigo) = UPPER(?)";
-
-        try (Connection conexion = ConexionBD.getConnection();
-             PreparedStatement ps = conexion.prepareStatement(sql)) {
-
-            ps.setString(1, codigo);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return Optional.of(mapearArticulo(rs));
-                }
-            }
-            return Optional.empty();
-        } catch (SQLException e) {
-            throw new PersistenciaException("No se pudo consultar el código del artículo.", e);
-        }
-    }
-
     @Override
     public void insertar(Articulo articulo) throws PersistenciaException {
-        String sql = "INSERT INTO articulo(id_tipo, codigo, marca, precio_base, estado, cuerdas_o_teclas, incluye_estuche, potencia_watts, cantidad_canales) " +
+        String sql = "INSERT INTO articulo(id_tipo, codigo, marca, precio_base, estado, " +
+                "cuerdas_o_teclas, incluye_estuche, potencia_watts, cantidad_canales) " +
                 "VALUES(?,?,?,?,?,?,?,?,?)";
 
         try (Connection conexion = ConexionBD.getConnection();
@@ -112,25 +96,22 @@ public class ArticuloJdbcDAO implements ArticuloDAO {
     }
 
     private void asignarParametros(PreparedStatement ps, Articulo articulo) throws SQLException {
+        ps.setInt(1, articulo.getTipoArticulo().getId());   // FK a tipo_articulo
         ps.setString(2, articulo.getCodigo());
         ps.setString(3, articulo.getMarca());
         ps.setInt(4, articulo.getPrecioBase());
         ps.setString(5, articulo.getEstado());
 
-        if (Instrumento.TIPO.equals(articulo.getTipo())) {
-            Instrumento inst = (Instrumento) articulo;
-            ps.setInt(1, TIPO_INSTRUMENTO);
+        if (articulo instanceof Instrumento inst) {
             ps.setInt(6, inst.getCuerdasOTeclas());
             ps.setBoolean(7, inst.isIncluyeEstuche());
             ps.setNull(8, Types.INTEGER);
             ps.setNull(9, Types.INTEGER);
-        } else if (EquipoSonido.TIPO.equals(articulo.getTipo())) {
-            EquipoSonido eq = (EquipoSonido) articulo;
-            ps.setInt(1, TIPO_EQUIPO_SONIDO);
+        } else if (articulo instanceof EquipoSonido eq) {
             ps.setNull(6, Types.INTEGER);
             ps.setNull(7, Types.BOOLEAN);
             ps.setInt(8, eq.getPotenciaWatts());
-            ps.setInt(9, eq.getCantidadCanales());
+            ps.setInt(9, eq.getCanales());
         } else {
             throw new SQLException("Tipo de artículo desconocido.");
         }
@@ -143,29 +124,23 @@ public class ArticuloJdbcDAO implements ArticuloDAO {
         int precioBase = rs.getInt("precio_base");
         String estado = rs.getString("estado");
 
-        Articulo articulo;
-        if (tipo == TIPO_INSTRUMENTO) {
-            articulo = new Instrumento(
-                    codigo,
-                    marca,
-                    precioBase,
-                    estado,
-                    rs.getInt("cuerdas_o_teclas"),
-                    rs.getBoolean("incluye_estuche")
-            );
-        } else if (tipo == TIPO_EQUIPO_SONIDO) {
-            articulo = new EquipoSonido(
-                    codigo,
-                    marca,
-                    precioBase,
-                    estado,
-                    rs.getInt("potencia_watts"),
-                    rs.getInt("cantidad_canales")
-            );
-        } else {
-            throw new SQLException("Tipo de artículo desconocido.");
+        try {
+            Articulo articulo;
+            if (tipo == TipoArticulo.INSTRUMENTO.getId()) {
+                articulo = new Instrumento(codigo, marca, precioBase, estado,
+                        rs.getInt("cuerdas_o_teclas"), rs.getBoolean("incluye_estuche"));
+            } else if (tipo == TipoArticulo.EQUIPO_SONIDO.getId()) {
+                articulo = new EquipoSonido(codigo, marca, precioBase, estado,
+                        rs.getInt("potencia_watts"), rs.getInt("cantidad_canales"));
+            } else {
+                throw new SQLException("Tipo de artículo desconocido: " + tipo);
+            }
+            articulo.setId(rs.getInt("id"));
+            return articulo;
+        } catch (IllegalArgumentException e) {
+            // Un registro con datos inválidos en la BD no debe botar la aplicación:
+            // se transforma en un error de persistencia controlado.
+            throw new SQLException("El registro con código " + codigo + " tiene datos inválidos: " + e.getMessage(), e);
         }
-        articulo.setId(rs.getInt("id"));
-        return articulo;
     }
 }
