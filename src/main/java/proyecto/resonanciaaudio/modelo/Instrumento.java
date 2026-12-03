@@ -2,18 +2,18 @@ package proyecto.resonanciaaudio.modelo;
 
 public class Instrumento extends Articulo implements Garantizable {
 
-    public static final String TIPO = "Instrumento";
-    private static final double CARGO_AJUSTE = 15000;
-    private static final double CARGO_ESTUCHE = 10000;
+    public static final String TIPO = TipoArticulo.INSTRUMENTO.getDescripcion();
+    private static final int CARGO_PUESTA_A_PUNTO = 15000;
+    private static final int CARGO_ESTUCHE = 10000;
 
     private int cuerdasOTeclas;
     private boolean incluyeEstuche;
 
     public Instrumento(String codigo, String marca, int precioBase, String estado,
                        int cuerdasOTeclas, boolean incluyeEstuche) {
-        super(codigo, marca, precioBase, estado);
+        super(TipoArticulo.INSTRUMENTO, codigo, marca, precioBase, estado);
         setCuerdasOTeclas(cuerdasOTeclas);
-        this.incluyeEstuche = incluyeEstuche;
+        setIncluyeEstuche(incluyeEstuche);
     }
 
     public int getCuerdasOTeclas() {
@@ -36,20 +36,15 @@ public class Instrumento extends Articulo implements Garantizable {
     }
 
     @Override
-    public int getMesesGarantia() {
+    public int mesesDeGarantia() {
         return 6;
     }
 
     @Override
-    public String getTipo() {
-        return TIPO;
-    }
-
-    @Override
-    public double calcularPrecioFinal() {
-        double total = getPrecioBase() + CARGO_AJUSTE;
+    public int calcularPrecioFinal() {
+        int total = getPrecioBase() + CARGO_PUESTA_A_PUNTO;
         if (incluyeEstuche) {
-            total = total + CARGO_ESTUCHE;
+            total += CARGO_ESTUCHE;
         }
         return total;
     }
