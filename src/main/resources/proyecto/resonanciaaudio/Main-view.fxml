@@ -79,8 +79,9 @@
             </HBox>
         </VBox>
 
-        <!-- Tabla -->
+        <!-- Tabla y filtro dinámico -->
         <VBox spacing="8" HBox.hgrow="ALWAYS">
+            <TextField fx:id="txtBuscar" promptText="Buscar por código, marca o tipo..."/>
             <TableView fx:id="tabla" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn fx:id="colId" text="ID" prefWidth="40"/>
@@ -92,6 +93,7 @@
                 </columns>
             </TableView>
             <HBox spacing="8">
+                <Button text="Ver detalle" onAction="#onVerDetalle"/>
                 <Button text="Editar" onAction="#onEditar"/>
                 <Button text="Eliminar" onAction="#onEliminar"/>
             </HBox>
