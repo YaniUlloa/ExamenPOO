@@ -54,7 +54,7 @@
     <Label fx:id="lblErrorDetalle" style="-fx-text-fill: #8a1f1f;" wrapText="true"/>
 
     <HBox spacing="10" alignment="CENTER_RIGHT">
-        <Button text="Guardar estado" onAction="#onGuardarEstado" defaultButton="true"/>
-        <Button text="Cerrar" onAction="#onCerrar"/>
+        <Button fx:id="btnGuardarEstado" text="Guardar estado" onAction="#onGuardarEstado" defaultButton="true"/>
+        <Button fx:id="btnCerrar" text="Cerrar" onAction="#onCerrar"/>
     </HBox>
 </VBox>

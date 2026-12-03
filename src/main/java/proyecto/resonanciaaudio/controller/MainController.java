@@ -10,7 +10,9 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -30,7 +32,7 @@ import java.util.Locale;
 
 public class MainController {
 
-    private final ArticuloRepository repository = new ArticuloRepository();
+    private ArticuloRepository repository;
     private final ObservableList<Articulo> listaBase = FXCollections.observableArrayList();
     private static final Locale LOCALE_CL = Locale.forLanguageTag("es-CL");
 
@@ -38,13 +40,16 @@ public class MainController {
     @FXML private TextField txtCodigo;
     @FXML private TextField txtMarca;
     @FXML private TextField txtPrecioBase;
-    @FXML private TextField txtEstado;
+    @FXML private ComboBox<String> cbEstado;
     @FXML private TextField txtCuerdasOTeclas;
     @FXML private CheckBox chkIncluyeEstuche;
     @FXML private TextField txtPotenciaWatts;
     @FXML private TextField txtCantidadCanales;
     @FXML private Button btnRegistrar;
     @FXML private Button btnCancelar;
+    @FXML private Button btnVerDetalle;
+    @FXML private Button btnEditar;
+    @FXML private Button btnEliminar;
 
     @FXML private TextField txtBuscar;
     @FXML private TableView<Articulo> tabla;
@@ -52,7 +57,7 @@ public class MainController {
     @FXML private TableColumn<Articulo, String> colTipo;
     @FXML private TableColumn<Articulo, String> colCodigo;
     @FXML private TableColumn<Articulo, String> colMarca;
-    @FXML private TableColumn<Articulo, Integer> colPrecioBase;
+    @FXML private TableColumn<Articulo, String> colPrecioBase;
     @FXML private TableColumn<Articulo, String> colPrecioFinal;
 
     @FXML private Label lblMensaje;
@@ -63,18 +68,30 @@ public class MainController {
     private void initialize() {
         cbTipo.setItems(FXCollections.observableArrayList(Instrumento.TIPO, EquipoSonido.TIPO));
         cbTipo.valueProperty().addListener((obs, anterior, actual) -> actualizarCamposPorTipo());
+        cbEstado.setItems(FXCollections.observableArrayList(Articulo.ESTADOS));
 
         colId.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getId()));
         colTipo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getTipo()));
         colCodigo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCodigo()));
         colMarca.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getMarca()));
-        colPrecioBase.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getPrecioBase()));
+        colPrecioBase.setCellValueFactory(c ->
+                new SimpleStringProperty(formatearPrecio(c.getValue().getPrecioBase())));
         colPrecioFinal.setCellValueFactory(c ->
                 new SimpleStringProperty(formatearPrecio(c.getValue().calcularPrecioFinal())));
         tabla.setPlaceholder(new Label("No hay artículos para mostrar."));
 
+        // Los botones que actúan sobre una fila se habilitan solo si hay una seleccionada
+        btnVerDetalle.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+        btnEditar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+        btnEliminar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+
         configurarFiltro();
         limpiarFormulario();
+    }
+
+    /** Recibe el Repository desde App (inyección) y carga los datos iniciales. */
+    public void setRepository(ArticuloRepository repository) {
+        this.repository = repository;
         cargarTabla();
     }
 
@@ -123,13 +140,16 @@ public class MainController {
             modalStage.showAndWait();
 
             if (detalleController.isGuardado()) {
-                repository.modificar(seleccionado);
+                seleccionado.setEstado(detalleController.getEstadoSeleccionado());
+                repository.modificar(seleccionado);   // valida el flujo de estados y guarda
                 cargarTabla();
-                mostrarExito("Estado actualizado para " + describir(seleccionado) + ".");
+                mostrarExito("Estado actualizado a " + seleccionado.getEstado()
+                        + " para " + describir(seleccionado) + ".");
             }
         } catch (IOException e) {
             mostrarError("No se pudo abrir la vista de detalle: " + e.getMessage());
         } catch (IllegalArgumentException | PersistenciaException e) {
+            cargarTabla();   // descarta el cambio en memoria y vuelve a mostrar lo que hay en la BD
             mostrarError(e.getMessage());
         }
     }
@@ -163,13 +183,14 @@ public class MainController {
             mostrarError("Selecciona un artículo de la tabla para editar.");
             return;
         }
+        limpiarFormulario();
         enEdicion = seleccionado;
         cbTipo.setValue(seleccionado.getTipo());
         cbTipo.setDisable(true);
         txtCodigo.setText(seleccionado.getCodigo());
         txtMarca.setText(seleccionado.getMarca());
         txtPrecioBase.setText(String.valueOf(seleccionado.getPrecioBase()));
-        txtEstado.setText(seleccionado.getEstado());
+        cbEstado.setValue(seleccionado.getEstado());
 
         if (seleccionado instanceof Instrumento) {
             Instrumento inst = (Instrumento) seleccionado;
@@ -178,7 +199,7 @@ public class MainController {
         } else if (seleccionado instanceof EquipoSonido) {
             EquipoSonido eq = (EquipoSonido) seleccionado;
             txtPotenciaWatts.setText(String.valueOf(eq.getPotenciaWatts()));
-            txtCantidadCanales.setText(String.valueOf(eq.getCantidadCanales()));
+            txtCantidadCanales.setText(String.valueOf(eq.getCanales()));
         }
 
         btnRegistrar.setText("Guardar cambios");
@@ -201,14 +222,24 @@ public class MainController {
             mostrarError("Selecciona un artículo de la tabla para eliminar.");
             return;
         }
+        Alert confirmacion = new Alert(Alert.AlertType.CONFIRMATION,
+                "¿Eliminar " + describir(seleccionado) + "? Esta acción no se puede deshacer.",
+                ButtonType.OK, ButtonType.CANCEL);
+        confirmacion.setHeaderText("Confirmar eliminación");
+        confirmacion.initOwner(tabla.getScene().getWindow());
+        if (confirmacion.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+            mostrarInfo("Eliminación cancelada.");
+            return;
+        }
         try {
-            repository.eliminar(seleccionado.getId());
+            repository.eliminar(seleccionado);
             if (enEdicion != null && enEdicion.getId() == seleccionado.getId()) {
                 limpiarFormulario();
             }
-            cargarTabla();
+            listaBase.remove(seleccionado);   // se quita de la colección observable; la tabla se actualiza sola
             mostrarExito(describir(seleccionado) + " eliminado correctamente.");
         } catch (IllegalArgumentException | PersistenciaException e) {
+            cargarTabla();
             mostrarError(e.getMessage());
         }
     }
@@ -230,7 +261,10 @@ public class MainController {
         String codigo = txtCodigo.getText();
         String marca = txtMarca.getText();
         int precioBase = leerEntero(txtPrecioBase.getText(), "Precio base: debe ser un número entero.");
-        String estado = txtEstado.getText();
+        String estado = cbEstado.getValue();
+        if (estado == null) {
+            throw new IllegalArgumentException("Selecciona el estado.");
+        }
 
         if (Instrumento.TIPO.equals(tipo)) {
             int cuerdas = leerEntero(txtCuerdasOTeclas.getText(), "Cuerdas o teclas: debe ser un número entero.");
@@ -243,7 +277,7 @@ public class MainController {
 
     private int leerEntero(String texto, String mensajeError) {
         try {
-            return Integer.parseInt(texto.trim());
+            return Integer.parseInt(texto == null ? "" : texto.trim());
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(mensajeError);
         }
@@ -265,7 +299,7 @@ public class MainController {
         txtCodigo.clear();
         txtMarca.clear();
         txtPrecioBase.clear();
-        txtEstado.clear();
+        cbEstado.setValue(Articulo.ESTADO_COTIZADO);
         txtCuerdasOTeclas.clear();
         chkIncluyeEstuche.setSelected(false);
         txtPotenciaWatts.clear();
@@ -280,8 +314,8 @@ public class MainController {
         return registro.getCodigo() + " (" + registro.getTipo() + ")";
     }
 
-    private String formatearPrecio(double precio) {
-        return String.format(LOCALE_CL, "$%,.0f", precio);
+    private String formatearPrecio(int precio) {
+        return String.format(LOCALE_CL, "$%,d", precio);
     }
 
     private void mostrarExito(String mensaje) {

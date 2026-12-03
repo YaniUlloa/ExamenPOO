@@ -43,7 +43,7 @@
                 <Label text="Precio base" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
                 <TextField fx:id="txtPrecioBase" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
                 <Label text="Estado" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-                <TextField fx:id="txtEstado" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+                <ComboBox fx:id="cbEstado" maxWidth="Infinity" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
             </GridPane>
 
             <Separator/>
@@ -93,9 +93,9 @@
                 </columns>
             </TableView>
             <HBox spacing="8">
-                <Button text="Ver detalle" onAction="#onVerDetalle"/>
-                <Button text="Editar" onAction="#onEditar"/>
-                <Button text="Eliminar" onAction="#onEliminar"/>
+                <Button fx:id="btnVerDetalle" text="Ver detalle" onAction="#onVerDetalle"/>
+                <Button fx:id="btnEditar" text="Editar" onAction="#onEditar"/>
+                <Button fx:id="btnEliminar" text="Eliminar" onAction="#onEliminar"/>
             </HBox>
         </VBox>
     </HBox>

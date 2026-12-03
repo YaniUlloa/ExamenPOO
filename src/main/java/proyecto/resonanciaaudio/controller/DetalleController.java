@@ -2,6 +2,7 @@ package proyecto.resonanciaaudio.controller;
 
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.stage.Stage;
@@ -25,13 +26,16 @@ public class DetalleController {
     @FXML private Label lblDetalleEspecifico;
     @FXML private ComboBox<String> cbEstadoDetalle;
     @FXML private Label lblErrorDetalle;
+    @FXML private Button btnGuardarEstado;
+    @FXML private Button btnCerrar;
 
     private Articulo articuloActual;
+    private String estadoSeleccionado;
     private boolean guardado = false;
 
     @FXML
     private void initialize() {
-        cbEstadoDetalle.setItems(FXCollections.observableArrayList("Cotizado", "Pagado", "Entregado"));
+        cbEstadoDetalle.setItems(FXCollections.observableArrayList(Articulo.ESTADOS));
     }
 
     public void setArticulo(Articulo articulo) {
@@ -48,7 +52,7 @@ public class DetalleController {
         cbEstadoDetalle.setValue(articulo.getEstado());
 
         if (articulo instanceof Garantizable garantia) {
-            lblGarantia.setText(garantia.getMesesGarantia() + " meses");
+            lblGarantia.setText(garantia.mesesDeGarantia() + " meses");
         } else {
             lblGarantia.setText("Sin garantía");
         }
@@ -57,14 +61,20 @@ public class DetalleController {
             String estuche = inst.isIncluyeEstuche() ? "Sí" : "No";
             lblDetalleEspecifico.setText(inst.getCuerdasOTeclas() + " cuerdas/teclas | Estuche: " + estuche);
         } else if (articulo instanceof EquipoSonido eq) {
-            lblDetalleEspecifico.setText(eq.getPotenciaWatts() + " W | " + eq.getCantidadCanales() + " canales");
+            lblDetalleEspecifico.setText(eq.getPotenciaWatts() + " W | " + eq.getCanales() + " canales");
         } else {
             lblDetalleEspecifico.setText("Sin atributos adicionales");
         }
     }
 
+    /** true si el usuario presionó "Guardar estado" y eligió un estado distinto al actual. */
     public boolean isGuardado() {
         return guardado;
+    }
+
+    /** Estado elegido en la ventana. El controlador principal lo aplica y lo envía al repositorio. */
+    public String getEstadoSeleccionado() {
+        return estadoSeleccionado;
     }
 
     @FXML
@@ -74,7 +84,13 @@ public class DetalleController {
             lblErrorDetalle.setText("Selecciona un estado válido.");
             return;
         }
-        articuloActual.setEstado(nuevoEstado);
+        if (articuloActual != null && nuevoEstado.equals(articuloActual.getEstado())) {
+            lblErrorDetalle.setText("El artículo ya está en estado " + nuevoEstado + ".");
+            return;
+        }
+        // No se modifica el objeto aquí: si la regla de negocio lo rechaza,
+        // el artículo de la tabla no debe quedar con un estado que no se guardó.
+        estadoSeleccionado = nuevoEstado;
         guardado = true;
         cerrarVentana();
     }
@@ -89,7 +105,7 @@ public class DetalleController {
         stage.close();
     }
 
-    private String formatearPrecio(double precio) {
-        return String.format(LOCALE_CL, "$%,.0f", precio);
+    private String formatearPrecio(int precio) {
+        return String.format(LOCALE_CL, "$%,d", precio);
     }
 }
