@@ -1,3 +1,18 @@
+-- Resonancia Audio - script
+
+CREATE DATABASE IF NOT EXISTS resonancia_audio CHARACTER SET utf8mb4;
+USE resonancia_audio;
+
+DROP TABLE IF EXISTS articulo;
+DROP TABLE IF EXISTS tipo_articulo;
+
+CREATE TABLE tipo_articulo (
+                               id_tipo      INT         NOT NULL,
+                               descripcion  VARCHAR(30) NOT NULL,
+                               CONSTRAINT pk_tipo_articulo PRIMARY KEY (id_tipo),
+                               CONSTRAINT uq_tipo_articulo_descripcion UNIQUE (descripcion)
+);
+
 CREATE TABLE articulo (
                           id               INT         NOT NULL AUTO_INCREMENT,
                           id_tipo          INT         NOT NULL,
@@ -13,6 +28,7 @@ CREATE TABLE articulo (
                           CONSTRAINT uq_articulo_codigo UNIQUE (codigo),
                           CONSTRAINT fk_articulo_tipo FOREIGN KEY (id_tipo) REFERENCES tipo_articulo (id_tipo),
                           CONSTRAINT ck_articulo_precio_base CHECK (precio_base BETWEEN 1000 AND 2000000),
+                          CONSTRAINT ck_articulo_estado CHECK (estado IN ('Cotizado', 'Pagado', 'Entregado')),
                           CONSTRAINT ck_articulo_cuerdas_teclas CHECK (cuerdas_o_teclas BETWEEN 4 AND 88),
                           CONSTRAINT ck_articulo_potencia CHECK (potencia_watts BETWEEN 10 AND 5000),
                           CONSTRAINT ck_articulo_canales CHECK (cantidad_canales BETWEEN 1 AND 16)
