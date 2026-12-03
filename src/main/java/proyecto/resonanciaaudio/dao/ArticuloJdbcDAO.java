@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class ArticuloJdbcDAO implements ArticuloDAO {
 
@@ -28,42 +29,31 @@ public class ArticuloJdbcDAO implements ArticuloDAO {
              ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
-                int tipo = rs.getInt("id_tipo");
-                String codigo = rs.getString("codigo");
-                String marca = rs.getString("marca");
-                int precioBase = rs.getInt("precio_base");
-                String estado = rs.getString("estado");
-
-                Articulo articulo;
-                if (tipo == TIPO_INSTRUMENTO) {
-                    articulo = new Instrumento(
-                            codigo,
-                            marca,
-                            precioBase,
-                            estado,
-                            rs.getInt("cuerdas_o_teclas"),
-                            rs.getBoolean("incluye_estuche")
-                    );
-                } else if (tipo == TIPO_EQUIPO_SONIDO) {
-                    articulo = new EquipoSonido(
-                            codigo,
-                            marca,
-                            precioBase,
-                            estado,
-                            rs.getInt("potencia_watts"),
-                            rs.getInt("cantidad_canales")
-                    );
-                } else {
-                    throw new SQLException("Tipo de artículo desconocido");
-                }
-                articulo.setId(rs.getInt("id"));
-                articulos.add(articulo);
+                articulos.add(mapearArticulo(rs));
             }
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudieron cargar los artículos desde la base de datos.", e);
         }
 
         return articulos;
+    }
+
+    public Optional<Articulo> buscarPorCodigo(String codigo) throws PersistenciaException {
+        String sql = "SELECT * FROM articulo WHERE UPPER(codigo) = UPPER(?)";
+
+        try (Connection conexion = ConexionBD.getConnection();
+             PreparedStatement ps = conexion.prepareStatement(sql)) {
+
+            ps.setString(1, codigo);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(mapearArticulo(rs));
+                }
+            }
+            return Optional.empty();
+        } catch (SQLException e) {
+            throw new PersistenciaException("No se pudo consultar el código del artículo.", e);
+        }
     }
 
     @Override
@@ -74,30 +64,11 @@ public class ArticuloJdbcDAO implements ArticuloDAO {
         try (Connection conexion = ConexionBD.getConnection();
              PreparedStatement ps = conexion.prepareStatement(sql)) {
 
-            ps.setString(2, articulo.getCodigo());
-            ps.setString(3, articulo.getMarca());
-            ps.setInt(4, articulo.getPrecioBase());
-            ps.setString(5, articulo.getEstado());
-
-            if (Instrumento.TIPO.equals(articulo.getTipo())) {
-                Instrumento inst = (Instrumento) articulo;
-                ps.setInt(1, TIPO_INSTRUMENTO);
-                ps.setInt(6, inst.getCuerdasOTeclas());
-                ps.setBoolean(7, inst.isIncluyeEstuche());
-                ps.setNull(8, Types.INTEGER);
-                ps.setNull(9, Types.INTEGER);
-            } else if (EquipoSonido.TIPO.equals(articulo.getTipo())) {
-                EquipoSonido eq = (EquipoSonido) articulo;
-                ps.setInt(1, TIPO_EQUIPO_SONIDO);
-                ps.setNull(6, Types.INTEGER);
-                ps.setNull(7, Types.BOOLEAN);
-                ps.setInt(8, eq.getPotenciaWatts());
-                ps.setInt(9, eq.getCantidadCanales());
-            } else {
-                throw new SQLException("Tipo de artículo desconocido.");
+            asignarParametros(ps, articulo);
+            int filas = ps.executeUpdate();
+            if (filas == 0) {
+                throw new PersistenciaException("No se pudo registrar el artículo en la base de datos.");
             }
-
-            ps.executeUpdate();
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo registrar el artículo en la base de datos.", e);
         }
@@ -111,30 +82,9 @@ public class ArticuloJdbcDAO implements ArticuloDAO {
         try (Connection conexion = ConexionBD.getConnection();
              PreparedStatement ps = conexion.prepareStatement(sql)) {
 
-            ps.setString(2, articulo.getCodigo());
-            ps.setString(3, articulo.getMarca());
-            ps.setInt(4, articulo.getPrecioBase());
-            ps.setString(5, articulo.getEstado());
-
-            if (Instrumento.TIPO.equals(articulo.getTipo())) {
-                Instrumento inst = (Instrumento) articulo;
-                ps.setInt(1, TIPO_INSTRUMENTO);
-                ps.setInt(6, inst.getCuerdasOTeclas());
-                ps.setBoolean(7, inst.isIncluyeEstuche());
-                ps.setNull(8, Types.INTEGER);
-                ps.setNull(9, Types.INTEGER);
-            } else if (EquipoSonido.TIPO.equals(articulo.getTipo())) {
-                EquipoSonido eq = (EquipoSonido) articulo;
-                ps.setInt(1, TIPO_EQUIPO_SONIDO);
-                ps.setNull(6, Types.INTEGER);
-                ps.setNull(7, Types.BOOLEAN);
-                ps.setInt(8, eq.getPotenciaWatts());
-                ps.setInt(9, eq.getCantidadCanales());
-            } else {
-                throw new SQLException("Tipo de artículo desconocido.");
-            }
-
+            asignarParametros(ps, articulo);
             ps.setInt(10, articulo.getId());
+
             int filas = ps.executeUpdate();
             if (filas == 0) {
                 throw new PersistenciaException("No se pudo actualizar el artículo, el registro ya no existe.");
@@ -159,5 +109,63 @@ public class ArticuloJdbcDAO implements ArticuloDAO {
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo eliminar el artículo en la base de datos.", e);
         }
+    }
+
+    private void asignarParametros(PreparedStatement ps, Articulo articulo) throws SQLException {
+        ps.setString(2, articulo.getCodigo());
+        ps.setString(3, articulo.getMarca());
+        ps.setInt(4, articulo.getPrecioBase());
+        ps.setString(5, articulo.getEstado());
+
+        if (Instrumento.TIPO.equals(articulo.getTipo())) {
+            Instrumento inst = (Instrumento) articulo;
+            ps.setInt(1, TIPO_INSTRUMENTO);
+            ps.setInt(6, inst.getCuerdasOTeclas());
+            ps.setBoolean(7, inst.isIncluyeEstuche());
+            ps.setNull(8, Types.INTEGER);
+            ps.setNull(9, Types.INTEGER);
+        } else if (EquipoSonido.TIPO.equals(articulo.getTipo())) {
+            EquipoSonido eq = (EquipoSonido) articulo;
+            ps.setInt(1, TIPO_EQUIPO_SONIDO);
+            ps.setNull(6, Types.INTEGER);
+            ps.setNull(7, Types.BOOLEAN);
+            ps.setInt(8, eq.getPotenciaWatts());
+            ps.setInt(9, eq.getCantidadCanales());
+        } else {
+            throw new SQLException("Tipo de artículo desconocido.");
+        }
+    }
+
+    private Articulo mapearArticulo(ResultSet rs) throws SQLException {
+        int tipo = rs.getInt("id_tipo");
+        String codigo = rs.getString("codigo");
+        String marca = rs.getString("marca");
+        int precioBase = rs.getInt("precio_base");
+        String estado = rs.getString("estado");
+
+        Articulo articulo;
+        if (tipo == TIPO_INSTRUMENTO) {
+            articulo = new Instrumento(
+                    codigo,
+                    marca,
+                    precioBase,
+                    estado,
+                    rs.getInt("cuerdas_o_teclas"),
+                    rs.getBoolean("incluye_estuche")
+            );
+        } else if (tipo == TIPO_EQUIPO_SONIDO) {
+            articulo = new EquipoSonido(
+                    codigo,
+                    marca,
+                    precioBase,
+                    estado,
+                    rs.getInt("potencia_watts"),
+                    rs.getInt("cantidad_canales")
+            );
+        } else {
+            throw new SQLException("Tipo de artículo desconocido.");
+        }
+        articulo.setId(rs.getInt("id"));
+        return articulo;
     }
 }

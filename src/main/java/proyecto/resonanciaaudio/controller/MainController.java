@@ -3,7 +3,13 @@ package proyecto.resonanciaaudio.controller;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -11,17 +17,21 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import proyecto.resonanciaaudio.dao.ArticuloDAO;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 import proyecto.resonanciaaudio.dao.PersistenciaException;
 import proyecto.resonanciaaudio.modelo.Articulo;
 import proyecto.resonanciaaudio.modelo.EquipoSonido;
 import proyecto.resonanciaaudio.modelo.Instrumento;
+import proyecto.resonanciaaudio.repository.ArticuloRepository;
 
+import java.io.IOException;
 import java.util.Locale;
 
 public class MainController {
 
-    private final ArticuloDAO dao = new proyecto.resonanciaaudio.dao.ArticuloJdbcDAO();
+    private final ArticuloRepository repository = new ArticuloRepository();
+    private final ObservableList<Articulo> listaBase = FXCollections.observableArrayList();
     private static final Locale LOCALE_CL = Locale.forLanguageTag("es-CL");
 
     @FXML private ComboBox<String> cbTipo;
@@ -36,6 +46,7 @@ public class MainController {
     @FXML private Button btnRegistrar;
     @FXML private Button btnCancelar;
 
+    @FXML private TextField txtBuscar;
     @FXML private TableView<Articulo> tabla;
     @FXML private TableColumn<Articulo, Integer> colId;
     @FXML private TableColumn<Articulo, String> colTipo;
@@ -62,8 +73,65 @@ public class MainController {
                 new SimpleStringProperty(formatearPrecio(c.getValue().calcularPrecioFinal())));
         tabla.setPlaceholder(new Label("No hay artículos para mostrar."));
 
+        configurarFiltro();
         limpiarFormulario();
         cargarTabla();
+    }
+
+    private void configurarFiltro() {
+        FilteredList<Articulo> listaFiltrada = new FilteredList<>(listaBase, item -> true);
+
+        txtBuscar.textProperty().addListener((obs, anterior, nuevo) -> {
+            String filtro = (nuevo == null) ? "" : nuevo.trim().toLowerCase(LOCALE_CL);
+            listaFiltrada.setPredicate(articulo -> {
+                if (filtro.isEmpty()) {
+                    return true;
+                }
+                String codigo = articulo.getCodigo() != null ? articulo.getCodigo().toLowerCase(LOCALE_CL) : "";
+                String marca = articulo.getMarca() != null ? articulo.getMarca().toLowerCase(LOCALE_CL) : "";
+                String tipo = articulo.getTipo() != null ? articulo.getTipo().toLowerCase(LOCALE_CL) : "";
+                return codigo.contains(filtro) || marca.contains(filtro) || tipo.contains(filtro);
+            });
+        });
+
+        SortedList<Articulo> listaOrdenada = new SortedList<>(listaFiltrada);
+        listaOrdenada.comparatorProperty().bind(tabla.comparatorProperty());
+        tabla.setItems(listaOrdenada);
+    }
+
+    @FXML
+    private void onVerDetalle() {
+        Articulo seleccionado = tabla.getSelectionModel().getSelectedItem();
+        if (seleccionado == null) {
+            mostrarError("Selecciona un artículo de la tabla para ver su detalle.");
+            return;
+        }
+
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource("/proyecto/resonanciaaudio/Detalle-view.fxml"));
+            Parent root = loader.load();
+
+            DetalleController detalleController = loader.getController();
+            detalleController.setArticulo(seleccionado);
+
+            Stage modalStage = new Stage();
+            modalStage.setTitle("Detalle de artículo - " + seleccionado.getCodigo());
+            modalStage.initModality(Modality.WINDOW_MODAL);
+            modalStage.initOwner(tabla.getScene().getWindow());
+            modalStage.setScene(new Scene(root));
+            modalStage.showAndWait();
+
+            if (detalleController.isGuardado()) {
+                repository.modificar(seleccionado);
+                cargarTabla();
+                mostrarExito("Estado actualizado para " + describir(seleccionado) + ".");
+            }
+        } catch (IOException e) {
+            mostrarError("No se pudo abrir la vista de detalle: " + e.getMessage());
+        } catch (IllegalArgumentException | PersistenciaException e) {
+            mostrarError(e.getMessage());
+        }
     }
 
     @FXML
@@ -71,25 +139,19 @@ public class MainController {
         Articulo articulo;
         try {
             articulo = crearDesdeFormulario();
-        } catch (IllegalArgumentException e) {
-            mostrarError(e.getMessage());
-            return;
-        }
-
-        try {
             if (enEdicion == null) {
-                dao.insertar(articulo);
+                repository.registrar(articulo);
                 cargarTabla();
                 limpiarFormulario();
                 mostrarExito(describir(articulo) + " registrado correctamente.");
             } else {
                 articulo.setId(enEdicion.getId());
-                dao.actualizar(articulo);
+                repository.modificar(articulo);
                 cargarTabla();
                 limpiarFormulario();
                 mostrarExito(describir(articulo) + " actualizado correctamente.");
             }
-        } catch (PersistenciaException e) {
+        } catch (IllegalArgumentException | PersistenciaException e) {
             mostrarError(e.getMessage());
         }
     }
@@ -140,22 +202,22 @@ public class MainController {
             return;
         }
         try {
-            dao.eliminar(seleccionado.getId());
+            repository.eliminar(seleccionado.getId());
             if (enEdicion != null && enEdicion.getId() == seleccionado.getId()) {
                 limpiarFormulario();
             }
             cargarTabla();
             mostrarExito(describir(seleccionado) + " eliminado correctamente.");
-        } catch (PersistenciaException e) {
+        } catch (IllegalArgumentException | PersistenciaException e) {
             mostrarError(e.getMessage());
         }
     }
 
     private void cargarTabla() {
         try {
-            tabla.setItems(FXCollections.observableArrayList(dao.obtenerTodos()));
+            listaBase.setAll(repository.obtenerTodos());
         } catch (PersistenciaException e) {
-            tabla.getItems().clear();
+            listaBase.clear();
             mostrarError("Error al leer la información: " + e.getMessage());
         }
     }
